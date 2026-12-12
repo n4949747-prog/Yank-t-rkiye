@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Yankı Türkiye</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, sans-serif; }
+    body { background: #1e1f22; color: #f2f3f5; display: flex; height: 100vh; }
+    .sidebar { width: 220px; background: #2b2d31; padding: 16px; display: flex; flex-direction: column; gap: 8px; }
+    .sidebar h2 { font-size: 16px; margin-bottom: 8px; color: #fff; }
+    .channel { padding: 8px 12px; border-radius: 6px; cursor: pointer; color: #949ba4; }
+    .channel.active, .channel:hover { background: #404249; color: #fff; }
+    .chat { flex: 1; display: flex; flex-direction: column; background: #313338; }
+    .chat-header { padding: 14px 20px; border-bottom: 1px solid #26282c; font-weight: 600; }
+    .messages { flex: 1; padding: 20px; overflow-y: auto; display: flex; flex-direction: column; gap: 12px; }
+    .msg { background: #2b2d31; padding: 10px 14px; border-radius: 8px; max-width: 75%; }
+    .msg .sender { font-size: 12px; color: #5865f2; font-weight: 600; margin-bottom: 4px; }
+    .input-area { padding: 16px; display: flex; gap: 10px; background: #313338; }
+    .input-area input { flex: 1; padding: 12px; border-radius: 8px; border: none; background: #383a40; color: #fff; outline: none; }
+    .input-area button { padding: 12px 20px; border-radius: 8px; border: none; background: #5865f2; color: #fff; font-weight: 600; cursor: pointer; }
+  </style>
+</head>
+<body>
+  <div class="sidebar">
+    <h2>Yankı Türkiye</h2>
+    <div class="channel active" data-channel="genel"># genel</div>
+    <div class="channel" data-channel="sohbet"># sohbet</div>
+    <div class="channel" data-channel="duyurular"># duyurular</div>
+  </div>
+  <div class="chat">
+    <div class="chat-header" id="channelTitle"># genel</div>
+    <div class="messages" id="messages"></div>
+    <form class="input-area" id="chatForm">
+      <input type="text" id="usernameInput" placeholder="Adın" style="max-width: 130px;" required />
+      <input type="text" id="messageInput" placeholder="Mesaj yaz..." required />
+      <button type="submit">Gönder</button>
+    </form>
+  </div>
+
+  <script src="/socket.io/socket.io.js"></script>
+  <script>
+    const socket = io();
+    let currentChannel = 'genel';
+    const messagesEl = document.getElementById('messages');
+    const channelTitle = document.getElementById('channelTitle');
+
+    socket.emit('join_channel', currentChannel);
+
+    document.querySelectorAll('.channel').forEach(el => {
+      el.addEventListener('click', () => {
+        document.querySelector('.channel.active').classList.remove('active');
+        el.classList.add('active');
+        currentChannel = el.dataset.channel;
+        channelTitle.textContent = '# ' + currentChannel;
+        messagesEl.innerHTML = '';
+        socket.emit('join_channel', currentChannel);
+      });
+    });
+
+    document.getElementById('chatForm').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const sender = document.getElementById('usernameInput').value.trim() || 'Anonim';
+      const text = document.getElementById('messageInput').value.trim();
+      if (!text) return;
+      socket.emit('send_message', { channel: currentChannel, sender, text });
+      document.getElementById('messageInput').value = '';
+    });
+
+    socket.on('receive_message', (data) => {
+      const div = document.createElement('div');
+      div.className = 'msg';
+      div.innerHTML = `<div class="sender">${data.sender}</div><div>${data.text}</div>`;
+      messagesEl.appendChild(div);
+      messagesEl.scrollTop = messagesEl.scrollHeight;
+    });
+  </script>
+</body>
+</html>
